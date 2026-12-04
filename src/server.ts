@@ -87,6 +87,7 @@ io.on("connection", (socket) => {
 
         if (oldRoom) sendMembers(oldRoom);
         sendMembers(room);
+        sendStats();
 
         const poll = findOpenPoll(room);
         if (poll) {
@@ -117,11 +118,13 @@ io.on("connection", (socket) => {
 
         io.to(poll.room).emit("poll:results", { poll, results: getResults(poll) });
         sendPolls();
+        sendStats();
     });
 
     socket.on("disconnect", () => {
         participants.delete(pseudo);
         if (participant.room) sendMembers(participant.room);
+        sendStats();
         console.log("Parti :", pseudo);
     });
 });
@@ -130,6 +133,19 @@ const admin = io.of("/admin");
 
 function sendPolls() {
     admin.emit("polls", polls.map((poll) => ({ ...poll, results: getResults(poll) })));
+}
+
+function sendStats() {
+    const stats = ROOMS.map((room) => {
+        let present = 0;
+        for (const p of participants.values()) {
+            if (p.room === room) present++;
+        }
+        const poll = findOpenPoll(room);
+        const voted = poll ? votes.filter((v) => v.pollId === poll.id).length : 0;
+        return { room, present, voted, hasPoll: poll !== undefined };
+    });
+    admin.emit("stats", stats);
 }
 
 admin.use((socket, next) => {
@@ -144,6 +160,7 @@ admin.on("connection", (socket) => {
     console.log("Animateur connecté :", socket.id);
     socket.emit("rooms", ROOMS);
     sendPolls();
+    sendStats();
 
     socket.on("poll:open", (data: { room: string; question: string; choices: string[] }, ack: (reply: Reply) => void) => {
         if (!ROOMS.includes(data.room)) {
@@ -181,6 +198,7 @@ admin.on("connection", (socket) => {
 
         io.to(poll.room).emit("poll:opened", { poll, results: getResults(poll) });
         sendPolls();
+        sendStats();
     });
 
     socket.on("poll:close", (room: string, ack: (reply: Reply) => void) => {
@@ -193,6 +211,7 @@ admin.on("connection", (socket) => {
 
         io.to(room).emit("poll:closed", { poll, results: getResults(poll) });
         sendPolls();
+        sendStats();
     });
 
     socket.on("disconnect", () => {

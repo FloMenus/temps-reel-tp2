@@ -19,6 +19,9 @@
     </form>
     <p id="poll-result"></p>
 
+    <h2>Salles</h2>
+    <ul id="stats"></ul>
+
     <h2>Sondages</h2>
     <ul id="polls"></ul>
 
@@ -54,6 +57,18 @@
                 option.value = room;
                 option.textContent = room;
                 select.appendChild(option);
+            }
+        });
+
+        adminSocket.on("stats", (stats) => {
+            const ul = document.querySelector("#stats");
+            ul.innerHTML = "";
+            for (const s of stats) {
+                const li = document.createElement("li");
+                li.textContent = s.hasPoll
+                    ? `${s.room} : ${s.present} présent(s), ${s.voted} ont voté`
+                    : `${s.room} : ${s.present} présent(s), pas de sondage ouvert`;
+                ul.appendChild(li);
             }
         });
 
