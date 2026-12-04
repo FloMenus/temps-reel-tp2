@@ -114,6 +114,9 @@ io.on("connection", (socket) => {
 
         votes.push({ pollId: poll.id, pseudo, choice: data.choice });
         ack({ ok: true, poll });
+
+        io.to(poll.room).emit("poll:results", { poll, results: getResults(poll) });
+        sendPolls();
     });
 
     socket.on("disconnect", () => {

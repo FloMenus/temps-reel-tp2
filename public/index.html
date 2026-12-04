@@ -104,6 +104,10 @@
             renderPoll(poll, results);
         });
 
+        socket.on("poll:results", ({ poll, results }) => {
+            renderPoll(poll, results);
+        });
+
         socket.on("poll:closed", ({ poll, results }) => {
             renderPoll(poll, results);
         });
