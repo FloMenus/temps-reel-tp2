@@ -9,6 +9,7 @@
 
     <div id="rooms"></div>
     <p id="current-room"></p>
+    <ul id="members"></ul>
 
     <script src="/socket.io/socket.io.js"></script>
     <script>
@@ -50,6 +51,16 @@
                     });
                 };
                 div.appendChild(btn);
+            }
+        });
+
+        socket.on("room:members", (members) => {
+            const ul = document.querySelector("#members");
+            ul.innerHTML = "";
+            for (const m of members) {
+                const li = document.createElement("li");
+                li.textContent = m;
+                ul.appendChild(li);
             }
         });
     </script>

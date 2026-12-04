@@ -23,6 +23,14 @@ const ROOMS =["JS", "PHP", "Python"];
 
 const participants = new Map<string, Participant>();
 
+function sendMembers(room: string) {
+    const members: string[] = [];
+    for (const p of participants.values()) {
+        if (p.room === room) members.push(p.pseudo);
+    }
+    io.to(room).emit("room:members", members);
+}
+
 io.use((socket, next) => {
     const pseudo = socket.handshake.auth.pseudo;
     if (typeof pseudo !== "string" || pseudo.trim() === "") {
@@ -47,16 +55,21 @@ io.on("connection", (socket) => {
         if (!ROOMS.includes(room)) {
             return ack({ ok: false, error: "Salle inconnue" });
         }
-        if (participant.room) {
-            socket.leave(participant.room);
+        const oldRoom = participant.room;
+        if (oldRoom) {
+            socket.leave(oldRoom);
         }
         socket.join(room);
         participant.room = room;
         ack({ ok: true, room });
+
+        if (oldRoom) sendMembers(oldRoom);
+        sendMembers(room);
     });
 
     socket.on("disconnect", () => {
         participants.delete(pseudo);
+        if (participant.room) sendMembers(participant.room);
         console.log("Parti :", pseudo);
     });
 });
