@@ -17,6 +17,10 @@ const io = new Server(server, {
     cors: { origin: "*" },
 });
 
+type Reply = { ok: boolean; room?: string; error?: string };
+
+const ROOMS =["JS", "PHP", "Python"];
+
 const participants = new Map<string, Participant>();
 
 io.use((socket, next) => {
@@ -37,6 +41,19 @@ io.on("connection", (socket) => {
     console.log("Connecté :", pseudo, socket.id);
 
     socket.emit("session", participant);
+    socket.emit("rooms", ROOMS);
+
+    socket.on("room:join", (room: string, ack: (reply: Reply) => void) => {
+        if (!ROOMS.includes(room)) {
+            return ack({ ok: false, error: "Salle inconnue" });
+        }
+        if (participant.room) {
+            socket.leave(participant.room);
+        }
+        socket.join(room);
+        participant.room = room;
+        ack({ ok: true, room });
+    });
 
     socket.on("disconnect", () => {
         participants.delete(pseudo);

@@ -7,6 +7,9 @@
     </form>
     <p id="status"></p>
 
+    <div id="rooms"></div>
+    <p id="current-room"></p>
+
     <script src="/socket.io/socket.io.js"></script>
     <script>
         const socket = io({ autoConnect: false });
@@ -28,5 +31,25 @@
         socket.on("session", ({ pseudo }) => {
             status.textContent = `Connecté en tant que ${pseudo}`;
             form.hidden = true;
+        });
+
+        socket.on("rooms", (rooms) => {
+            const div = document.querySelector("#rooms");
+            div.innerHTML = "";
+            for (const room of rooms) {
+                const btn = document.createElement("button");
+                btn.textContent = room;
+                btn.onclick = () => {
+                    socket.emit("room:join", room, (reply) => {
+                        const current = document.querySelector("#current-room");
+                        if (reply.ok) {
+                            current.textContent = `Salle actuelle : ${reply.room}`;
+                        } else {
+                            current.textContent = `Erreur : ${reply.error}`;
+                        }
+                    });
+                };
+                div.appendChild(btn);
+            }
         });
     </script>
