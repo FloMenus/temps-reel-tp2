@@ -87,6 +87,11 @@ io.on("connection", (socket) => {
 
         if (oldRoom) sendMembers(oldRoom);
         sendMembers(room);
+
+        const poll = findOpenPoll(room);
+        if (poll) {
+            socket.emit("poll:opened", { poll, results: getResults(poll) });
+        }
     });
 
     socket.on("disconnect", () => {
@@ -148,6 +153,8 @@ admin.on("connection", (socket) => {
         };
         polls.push(poll);
         ack({ ok: true, poll });
+
+        io.to(poll.room).emit("poll:opened", { poll, results: getResults(poll) });
         sendPolls();
     });
 

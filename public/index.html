@@ -84,6 +84,10 @@
             div.appendChild(ul);
         }
 
+        socket.on("poll:opened", ({ poll, results }) => {
+            renderPoll(poll, results);
+        });
+
         socket.on("poll:closed", ({ poll, results }) => {
             renderPoll(poll, results);
         });
