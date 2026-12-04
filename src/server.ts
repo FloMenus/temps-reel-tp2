@@ -1,7 +1,7 @@
 import express from "express";
 import cors from "cors";
 import { Server } from "socket.io";
-import type { Participant } from "./types";
+import type { Participant, Poll } from "./types";
 
 const app = express();
 app.use(cors());
@@ -17,11 +17,18 @@ const io = new Server(server, {
     cors: { origin: "*" },
 });
 
-type Reply = { ok: boolean; room?: string; error?: string };
+type Reply = { ok: boolean; room?: string; poll?: Poll; error?: string };
 
 const ROOMS =["JS", "PHP", "Python"];
 
 const participants = new Map<string, Participant>();
+
+const polls: Poll[] = [];
+let nextPollId = 1;
+
+function findOpenPoll(room: string) {
+    return polls.find((p) => p.room === room && p.open);
+}
 
 function sendMembers(room: string) {
     const members: string[] = [];
@@ -76,6 +83,10 @@ io.on("connection", (socket) => {
 
 const admin = io.of("/admin");
 
+function sendPolls() {
+    admin.emit("polls", polls);
+}
+
 admin.use((socket, next) => {
     const token = socket.handshake.auth.token;
     if (!process.env.ADMIN_TOKEN || token !== process.env.ADMIN_TOKEN) {
@@ -87,6 +98,43 @@ admin.use((socket, next) => {
 admin.on("connection", (socket) => {
     console.log("Animateur connecté :", socket.id);
     socket.emit("rooms", ROOMS);
+    socket.emit("polls", polls);
+
+    socket.on("poll:open", (data: { room: string; question: string; choices: string[] }, ack: (reply: Reply) => void) => {
+        if (!ROOMS.includes(data.room)) {
+            return ack({ ok: false, error: "Salle inconnue" });
+        }
+        if (typeof data.question !== "string" || data.question.trim() === "") {
+            return ack({ ok: false, error: "La question est vide" });
+        }
+        if (!Array.isArray(data.choices)) {
+            return ack({ ok: false, error: "Les choix sont manquants" });
+        }
+        const choices = data.choices
+            .filter((c) => typeof c === "string")
+            .map((c) => c.trim())
+            .filter((c) => c !== "");
+        if (choices.length < 2 || choices.length > 4) {
+            return ack({ ok: false, error: "Il faut entre 2 et 4 choix" });
+        }
+        if (new Set(choices).size !== choices.length) {
+            return ack({ ok: false, error: "Deux choix sont identiques" });
+        }
+        if (findOpenPoll(data.room)) {
+            return ack({ ok: false, error: `Un sondage est déjà ouvert dans la salle ${data.room}` });
+        }
+
+        const poll: Poll = {
+            id: nextPollId++,
+            room: data.room,
+            question: data.question.trim(),
+            choices,
+            open: true,
+        };
+        polls.push(poll);
+        ack({ ok: true, poll });
+        sendPolls();
+    });
 
     socket.on("disconnect", () => {
         console.log("Animateur parti :", socket.id);

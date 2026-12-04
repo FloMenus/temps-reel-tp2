@@ -7,7 +7,20 @@
     </form>
     <p id="status"></p>
 
-    <div id="rooms"></div>
+    <form id="poll-form" hidden>
+        <h2>Ouvrir un sondage</h2>
+        <select id="poll-room"></select>
+        <input id="question" placeholder="Question" autocomplete="off">
+        <input class="choice" placeholder="Choix 1" autocomplete="off">
+        <input class="choice" placeholder="Choix 2" autocomplete="off">
+        <input class="choice" placeholder="Choix 3 (optionnel)" autocomplete="off">
+        <input class="choice" placeholder="Choix 4 (optionnel)" autocomplete="off">
+        <button>Ouvrir</button>
+    </form>
+    <p id="poll-result"></p>
+
+    <h2>Sondages</h2>
+    <ul id="polls"></ul>
 
     <script src="/socket.io/socket.io.js"></script>
     <script>
@@ -30,9 +43,50 @@
         adminSocket.on("connect", () => {
             status.textContent = "Connecté en tant qu'animateur";
             form.hidden = true;
+            pollForm.hidden = false;
         });
 
         adminSocket.on("rooms", (rooms) => {
-            document.querySelector("#rooms").textContent = `Salles : ${rooms.join(", ")}`;
+            const select = document.querySelector("#poll-room");
+            select.innerHTML = "";
+            for (const room of rooms) {
+                const option = document.createElement("option");
+                option.value = room;
+                option.textContent = room;
+                select.appendChild(option);
+            }
+        });
+
+        adminSocket.on("polls", (polls) => {
+            const ul = document.querySelector("#polls");
+            ul.innerHTML = "";
+            for (const poll of polls) {
+                const li = document.createElement("li");
+                const state = poll.open ? "ouvert" : "clos";
+                li.textContent = `[${poll.room}] ${poll.question} (${poll.choices.join(", ")}) : ${state}`;
+                ul.appendChild(li);
+            }
+        });
+
+        const pollForm = document.querySelector("#poll-form");
+        const pollResult = document.querySelector("#poll-result");
+
+        pollForm.addEventListener("submit", (e) => {
+            e.preventDefault();
+            const data = {
+                room: document.querySelector("#poll-room").value,
+                question: document.querySelector("#question").value,
+                choices: [...document.querySelectorAll(".choice")]
+                    .map((input) => input.value)
+                    .filter((value) => value.trim() !== ""),
+            };
+            adminSocket.emit("poll:open", data, (reply) => {
+                if (reply.ok) {
+                    pollResult.textContent = `Sondage ouvert dans ${reply.poll.room} : ${reply.poll.question}`;
+                    pollForm.reset();
+                } else {
+                    pollResult.textContent = `Refusé : ${reply.error}`;
+                }
+            });
         });
     </script>
