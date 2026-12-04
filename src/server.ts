@@ -94,6 +94,28 @@ io.on("connection", (socket) => {
         }
     });
 
+    socket.on("poll:vote", (data: { pollId: number; choice: string }, ack: (reply: Reply) => void) => {
+        const poll = polls.find((p) => p.id === data.pollId);
+        if (!poll) {
+            return ack({ ok: false, error: "Sondage inconnu" });
+        }
+        if (!poll.open) {
+            return ack({ ok: false, error: "Le sondage est clos" });
+        }
+        if (participant.room !== poll.room) {
+            return ack({ ok: false, error: "Tu n'es pas dans la salle de ce sondage" });
+        }
+        if (!poll.choices.includes(data.choice)) {
+            return ack({ ok: false, error: "Choix inconnu" });
+        }
+        if (votes.some((v) => v.pollId === poll.id && v.pseudo === pseudo)) {
+            return ack({ ok: false, error: "Tu as déjà voté pour ce sondage" });
+        }
+
+        votes.push({ pollId: poll.id, pseudo, choice: data.choice });
+        ack({ ok: true, poll });
+    });
+
     socket.on("disconnect", () => {
         participants.delete(pseudo);
         if (participant.room) sendMembers(participant.room);

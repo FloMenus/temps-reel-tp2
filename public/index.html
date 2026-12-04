@@ -12,6 +12,7 @@
     <ul id="members"></ul>
 
     <div id="poll"></div>
+    <p id="vote-result"></p>
 
     <script src="/socket.io/socket.io.js"></script>
     <script>
@@ -48,6 +49,7 @@
                         if (reply.ok) {
                             current.textContent = `Salle actuelle : ${reply.room}`;
                             document.querySelector("#poll").innerHTML = "";
+                            document.querySelector("#vote-result").textContent = "";
                         } else {
                             current.textContent = `Erreur : ${reply.error}`;
                         }
@@ -78,10 +80,24 @@
             const ul = document.createElement("ul");
             for (const choice of poll.choices) {
                 const li = document.createElement("li");
-                li.textContent = `${choice} : ${results[choice]}`;
+                li.textContent = `${choice} : ${results[choice]} `;
+                if (poll.open) {
+                    const btn = document.createElement("button");
+                    btn.textContent = "Voter";
+                    btn.onclick = () => vote(poll.id, choice);
+                    li.appendChild(btn);
+                }
                 ul.appendChild(li);
             }
             div.appendChild(ul);
+        }
+
+        function vote(pollId, choice) {
+            socket.emit("poll:vote", { pollId, choice }, (reply) => {
+                document.querySelector("#vote-result").textContent = reply.ok
+                    ? `Vote accepté : ${choice}`
+                    : `Vote refusé : ${reply.error}`;
+            });
         }
 
         socket.on("poll:opened", ({ poll, results }) => {
