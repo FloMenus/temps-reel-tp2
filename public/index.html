@@ -11,6 +11,8 @@
     <p id="current-room"></p>
     <ul id="members"></ul>
 
+    <div id="poll"></div>
+
     <script src="/socket.io/socket.io.js"></script>
     <script>
         const socket = io({ autoConnect: false });
@@ -45,6 +47,7 @@
                         const current = document.querySelector("#current-room");
                         if (reply.ok) {
                             current.textContent = `Salle actuelle : ${reply.room}`;
+                            document.querySelector("#poll").innerHTML = "";
                         } else {
                             current.textContent = `Erreur : ${reply.error}`;
                         }
@@ -62,5 +65,26 @@
                 li.textContent = m;
                 ul.appendChild(li);
             }
+        });
+
+        function renderPoll(poll, results) {
+            const div = document.querySelector("#poll");
+            div.innerHTML = "";
+
+            const title = document.createElement("h2");
+            title.textContent = poll.open ? poll.question : `${poll.question} (sondage clos)`;
+            div.appendChild(title);
+
+            const ul = document.createElement("ul");
+            for (const choice of poll.choices) {
+                const li = document.createElement("li");
+                li.textContent = `${choice} : ${results[choice]}`;
+                ul.appendChild(li);
+            }
+            div.appendChild(ul);
+        }
+
+        socket.on("poll:closed", ({ poll, results }) => {
+            renderPoll(poll, results);
         });
     </script>

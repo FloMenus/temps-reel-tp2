@@ -63,7 +63,21 @@
             for (const poll of polls) {
                 const li = document.createElement("li");
                 const state = poll.open ? "ouvert" : "clos";
-                li.textContent = `[${poll.room}] ${poll.question} (${poll.choices.join(", ")}) : ${state}`;
+                const results = Object.entries(poll.results)
+                    .map(([choice, n]) => `${choice} : ${n}`).join(", ");
+                li.textContent = `[${poll.room}] ${poll.question} (${results}) : ${state} `;
+                if (poll.open) {
+                    const btn = document.createElement("button");
+                    btn.textContent = "Clore";
+                    btn.onclick = () => {
+                        adminSocket.emit("poll:close", poll.room, (reply) => {
+                            pollResult.textContent = reply.ok
+                                ? `Sondage clos dans ${reply.poll.room} : ${reply.poll.question}`
+                                : `Refusé : ${reply.error}`;
+                        });
+                    };
+                    li.appendChild(btn);
+                }
                 ul.appendChild(li);
             }
         });

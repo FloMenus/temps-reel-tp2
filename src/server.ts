@@ -1,7 +1,7 @@
 import express from "express";
 import cors from "cors";
 import { Server } from "socket.io";
-import type { Participant, Poll } from "./types";
+import type { Participant, Poll, Vote } from "./types";
 
 const app = express();
 app.use(cors());
@@ -26,8 +26,23 @@ const participants = new Map<string, Participant>();
 const polls: Poll[] = [];
 let nextPollId = 1;
 
+const votes: Vote[] = [];
+
 function findOpenPoll(room: string) {
     return polls.find((p) => p.room === room && p.open);
+}
+
+function getResults(poll: Poll) {
+    const results: Record<string, number> = {};
+    for (const choice of poll.choices) {
+        results[choice] = 0;
+    }
+    for (const vote of votes) {
+        if (vote.pollId === poll.id) {
+            results[vote.choice] = (results[vote.choice] ?? 0) + 1;
+        }
+    }
+    return results;
 }
 
 function sendMembers(room: string) {
@@ -84,7 +99,7 @@ io.on("connection", (socket) => {
 const admin = io.of("/admin");
 
 function sendPolls() {
-    admin.emit("polls", polls);
+    admin.emit("polls", polls.map((poll) => ({ ...poll, results: getResults(poll) })));
 }
 
 admin.use((socket, next) => {
@@ -98,7 +113,7 @@ admin.use((socket, next) => {
 admin.on("connection", (socket) => {
     console.log("Animateur connecté :", socket.id);
     socket.emit("rooms", ROOMS);
-    socket.emit("polls", polls);
+    sendPolls();
 
     socket.on("poll:open", (data: { room: string; question: string; choices: string[] }, ack: (reply: Reply) => void) => {
         if (!ROOMS.includes(data.room)) {
@@ -133,6 +148,18 @@ admin.on("connection", (socket) => {
         };
         polls.push(poll);
         ack({ ok: true, poll });
+        sendPolls();
+    });
+
+    socket.on("poll:close", (room: string, ack: (reply: Reply) => void) => {
+        const poll = findOpenPoll(room);
+        if (!poll) {
+            return ack({ ok: false, error: `Aucun sondage ouvert dans la salle ${room}` });
+        }
+        poll.open = false;
+        ack({ ok: true, poll });
+
+        io.to(room).emit("poll:closed", { poll, results: getResults(poll) });
         sendPolls();
     });
 
