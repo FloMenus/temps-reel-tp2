@@ -1,5 +1,7 @@
 import express from "express";
 import cors from "cors";
+import { Server } from "socket.io";
+import type { Participant } from "./types";
 
 const app = express();
 app.use(cors());
@@ -10,3 +12,34 @@ const PORT = Number(process.env.PORT) || 3000;
 
 export const server = app.listen(PORT, () =>
     console.log(`http://localhost:${PORT}`));
+
+const io = new Server(server, {
+    cors: { origin: "*" },
+});
+
+const participants = new Map<string, Participant>();
+
+io.use((socket, next) => {
+    const pseudo = socket.handshake.auth.pseudo;
+    if (typeof pseudo !== "string" || pseudo.trim() === "") {
+        return next(new Error("Pseudo manquant ou vide"));
+    }
+    if (participants.has(pseudo.trim())) {
+        return next(new Error(`Le pseudo « ${pseudo.trim()} » est déjà pris`));
+    }
+    next();
+});
+
+io.on("connection", (socket) => {
+    const pseudo: string = socket.handshake.auth.pseudo.trim();
+    const participant: Participant = { pseudo, room: null };
+    participants.set(pseudo, participant);
+    console.log("Connecté :", pseudo, socket.id);
+
+    socket.emit("session", participant);
+
+    socket.on("disconnect", () => {
+        participants.delete(pseudo);
+        console.log("Parti :", pseudo);
+    });
+});

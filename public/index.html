@@ -1,7 +1,32 @@
 <!DOCTYPE html>
+    <h1>Sondages en direct</h1>
 
-<h1>TP2</h1>
+    <form id="login">
+        <input id="pseudo" placeholder="Ton pseudo" autocomplete="off">
+        <button>Se connecter</button>
+    </form>
+    <p id="status"></p>
 
-<script>
+    <script src="/socket.io/socket.io.js"></script>
+    <script>
+        const socket = io({ autoConnect: false });
 
-</script>
+        const form = document.querySelector("#login");
+        const input = document.querySelector("#pseudo");
+        const status = document.querySelector("#status");
+
+        form.addEventListener("submit", (e) => {
+            e.preventDefault();
+            socket.auth = { pseudo: input.value };
+            socket.connect();
+        });
+
+        socket.on("connect_error", (err) => {
+            status.textContent = `Connexion refusée : ${err.message}`;
+        });
+
+        socket.on("session", ({ pseudo }) => {
+            status.textContent = `Connecté en tant que ${pseudo}`;
+            form.hidden = true;
+        });
+    </script>
