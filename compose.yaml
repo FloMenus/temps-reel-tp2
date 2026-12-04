@@ -3,5 +3,7 @@ services:
     build: .
     ports:
       - "3000:3000"
+    environment:
+      ADMIN_TOKEN: ${ADMIN_TOKEN:-animateur-secret}
     volumes:
       - ./data:/app/data
