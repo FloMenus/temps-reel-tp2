@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+    <h1>Espace animateur</h1>
+
+    <form id="login">
+        <input id="token" type="password" placeholder="Token animateur" autocomplete="off">
+        <button>Se connecter</button>
+    </form>
+    <p id="status"></p>
+
+    <div id="rooms"></div>
+
+    <script src="/socket.io/socket.io.js"></script>
+    <script>
+        const adminSocket = io("/admin", { autoConnect: false });
+
+        const form = document.querySelector("#login");
+        const input = document.querySelector("#token");
+        const status = document.querySelector("#status");
+
+        form.addEventListener("submit", (e) => {
+            e.preventDefault();
+            adminSocket.auth = { token: input.value };
+            adminSocket.connect();
+        });
+
+        adminSocket.on("connect_error", (err) => {
+            status.textContent = `Accès refusé : ${err.message}`;
+        });
+
+        adminSocket.on("connect", () => {
+            status.textContent = "Connecté en tant qu'animateur";
+            form.hidden = true;
+        });
+
+        adminSocket.on("rooms", (rooms) => {
+            document.querySelector("#rooms").textContent = `Salles : ${rooms.join(", ")}`;
+        });
+    </script>

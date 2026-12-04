@@ -73,3 +73,22 @@ io.on("connection", (socket) => {
         console.log("Parti :", pseudo);
     });
 });
+
+const admin = io.of("/admin");
+
+admin.use((socket, next) => {
+    const token = socket.handshake.auth.token;
+    if (!process.env.ADMIN_TOKEN || token !== process.env.ADMIN_TOKEN) {
+        return next(new Error("Token animateur absent ou invalide"));
+    }
+    next();
+});
+
+admin.on("connection", (socket) => {
+    console.log("Animateur connecté :", socket.id);
+    socket.emit("rooms", ROOMS);
+
+    socket.on("disconnect", () => {
+        console.log("Animateur parti :", socket.id);
+    });
+});
